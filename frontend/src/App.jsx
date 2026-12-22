@@ -5,7 +5,7 @@ import Recorder from "./Recorder.jsx";
 import EntryCard from "./EntryCard.jsx";
 import Drawer, { PAGES } from "./Drawer.jsx";
 
-export default function App() {
+export default function App({ user, onLogout }) {
   const [clients, setClients] = useState([]);
   const [refDate, setRefDate] = useState("");
   const [entries, setEntries] = useState([]);
@@ -95,7 +95,7 @@ export default function App() {
 
   return (
     <div className="layout">
-      <Drawer open={menu} page={page} onGo={go} onClose={() => setMenu(false)} />
+      <Drawer open={menu} page={page} onGo={go} onClose={() => setMenu(false)} user={user} onLogout={onLogout} />
       <div className="content">
         <header className="bar">
           <button className="burger" onClick={() => setMenu(true)} aria-label="Open menu"><Icon name="menu" size={22} /></button>
@@ -107,7 +107,11 @@ export default function App() {
 
           {page === "dashboard" && (
             <>
-              <button className="primary wide big" onClick={() => go("new")}><Icon name="mic" /> Record New Visit</button>
+              <section className="hero">
+                <h2>Record a visit in seconds</h2>
+                <p>Speak naturally. Get a checked visit log and a follow-up message.</p>
+                <button className="big" onClick={() => go("new")}><Icon name="mic" /> Record New Visit</button>
+              </section>
               <div className="stats">
                 {Object.entries(filters).map(([key, [label, test]]) => (
                   <button key={key} className={`stat f-${key}`} onClick={() => show(key)}>

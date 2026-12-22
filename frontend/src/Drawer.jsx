@@ -26,14 +26,14 @@ function Logo() {
   );
 }
 
-export default function Drawer({ open, page, onGo, onClose }) {
+export default function Drawer({ open, page, onGo, onClose, user, onLogout }) {
   return (
     <>
       {open && <div className="shade" onClick={onClose} />}
       <aside className={open ? "drawer open" : "drawer"}>
         <div className="brand">
           <Logo />
-          <strong>Visit Logger</strong>
+          <strong>VoiceLedger</strong>
           <button className="close" onClick={onClose} aria-label="Close menu"><Icon name="close" /></button>
         </div>
         <nav>
@@ -43,6 +43,10 @@ export default function Drawer({ open, page, onGo, onClose }) {
             </button>
           ))}
         </nav>
+        <div className="account">
+          <span>Signed in as <strong>{user.name}</strong></span>
+          <button onClick={onLogout}>Sign out</button>
+        </div>
       </aside>
     </>
   );

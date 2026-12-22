@@ -1,27 +1,52 @@
 """Web routes. Run: python app.py  then open http://localhost:5000"""
 import os
-from datetime import date
+import secrets
+from datetime import date, timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parent / ".env")
 
-from flask import Flask, jsonify, request, send_from_directory  # noqa: E402
+from flask import Flask, jsonify, request, send_from_directory, session  # noqa: E402
 
 import ai  # noqa: E402
 import rules  # noqa: E402
+from auth import make_auth  # noqa: E402
 from db import make_store  # noqa: E402
 
 DIST = Path(__file__).parent.parent / "frontend" / "dist"
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024  # Groq free tier file limit
 store = make_store()
+app.config.update(
+    # Without SECRET_KEY, users are signed out each time the server restarts
+    SECRET_KEY=os.getenv("SECRET_KEY") or secrets.token_hex(32),
+    PERMANENT_SESSION_LIFETIME=timedelta(days=7),
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=bool(os.getenv("RENDER")),  # https only when hosted
+)
 AUDIO_TYPES = {".mp3", ".wav", ".m4a", ".mp4", ".webm", ".ogg", ".flac", ".mpeg", ".mpga", ".opus"}
 
 
 def error(message, code=400, **extra):
     return jsonify(error=message, **extra), code
+
+
+app.register_blueprint(make_auth(lambda: store))
+
+
+def my_entry(entry_id):
+    """Returns the entry only if it belongs to the signed-in user."""
+    entry = store.get(entry_id)
+    return entry if entry and entry.get("user_id") == session["user_id"] else None
+
+
+@app.before_request
+def require_login():
+    path = request.path
+    if path.startswith("/api/") and not path.startswith("/api/auth/") and "user_id" not in session:
+        return error("Please sign in again.", 401)
 
 
 @app.errorhandler(413)
@@ -68,18 +93,19 @@ def process():
     for raw in visits:
         entry = rules.build_entry(raw, ref)
         entry["transcript"] = transcript
+        entry["user_id"] = session["user_id"]
         entries.append(store.save(entry))
     return jsonify(entries=entries)
 
 
 @app.get("/api/entries")
 def list_entries():
-    return jsonify(entries=store.all())
+    return jsonify(entries=[e for e in store.all() if e.get("user_id") == session["user_id"]])
 
 
 @app.put("/api/entries/<entry_id>")
 def update_entry(entry_id):
-    entry = store.get(entry_id)
+    entry = my_entry(entry_id)
     if not entry:
         return error("Entry not found.", 404)
     body = request.get_json(silent=True) or {}
@@ -109,13 +135,15 @@ def update_entry(entry_id):
 
 @app.delete("/api/entries/<entry_id>")
 def delete_entry(entry_id):
+    if not my_entry(entry_id):
+        return error("Entry not found.", 404)
     store.delete(entry_id)
     return jsonify(ok=True)
 
 
 @app.post("/api/entries/<entry_id>/<kind>")
 def generate(entry_id, kind):
-    entry = store.get(entry_id)
+    entry = my_entry(entry_id)
     lang = (request.get_json(silent=True) or {}).get("lang")
     if not entry or kind not in ("message", "translate") or lang not in ai.LANGUAGES:
         return error("Invalid request.", 404)

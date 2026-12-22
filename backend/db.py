@@ -11,6 +11,14 @@ class SqliteStore:
     def __init__(self, path):
         self.path = path
         self._run("CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY, data TEXT)")
+        self._run("CREATE TABLE IF NOT EXISTS users (email TEXT PRIMARY KEY, data TEXT)")
+
+    def get_user(self, email):
+        rows = self._run("SELECT data FROM users WHERE email = ?", (email,))
+        return json.loads(rows[0][0]) if rows else None
+
+    def add_user(self, user):
+        self._run("INSERT INTO users VALUES (?, ?)", (user["email"], json.dumps(user)))
 
     def _run(self, sql, args=()):
         con = sqlite3.connect(self.path)
@@ -41,7 +49,15 @@ class SqliteStore:
 class MongoStore:
     def __init__(self, uri):
         from pymongo import MongoClient
-        self.col = MongoClient(uri).visit_logger.entries
+        database = MongoClient(uri).visit_logger
+        self.col = database.entries
+        self.users = database.users
+
+    def get_user(self, email):
+        return self.users.find_one({"email": email}, {"_id": 0})
+
+    def add_user(self, user):
+        self.users.insert_one(dict(user))
 
     def save(self, entry):
         entry.setdefault("id", uuid.uuid4().hex)

@@ -8,6 +8,8 @@ export async function api(path, options = {}) {
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // session expired: reload, which shows the sign-in page
+    if (res.status === 401 && !path.startsWith("/auth/")) window.location.reload();
     const err = new Error(data.error || "Something went wrong.");
     err.transcript = data.transcript;
     throw err;

@@ -11,6 +11,15 @@ server.store = SqliteStore(Path(tempfile.mkdtemp()) / "test.db")
 client = server.app.test_client()
 TEXT = "Met Sharma and also Kumar Traders today"
 
+assert client.get("/api/entries").status_code == 401, "login needed"
+user = {"name": "Ravi", "email": "ravi@example.com", "password": "secret123"}
+assert client.post("/api/auth/signup", json={**user, "password": "123"}).status_code == 400, "short password"
+assert client.post("/api/auth/signup", json=user).status_code == 200, "signup"
+assert client.post("/api/auth/signup", json=user).status_code == 409, "duplicate email"
+client.post("/api/auth/logout")
+assert client.post("/api/auth/login", json={**user, "password": "wrong-pass"}).status_code == 401
+assert client.post("/api/auth/login", json=user).status_code == 200, "login"
+
 
 def process(name="a.wav", data=b"0" * 5000, ref="2026-12-22"):
     return client.post("/api/process", data={"reference_date": ref, "audio": (io.BytesIO(data), name)})
@@ -46,4 +55,9 @@ assert client.put(url, json={"client_id": "CL002"}).json["entry"]["client_name"]
 assert len(client.get("/api/entries").json["entries"]) == 2, "saved"
 client.delete(url)
 assert len(client.get("/api/entries").json["entries"]) == 1, "deleted"
+
+other = server.app.test_client()
+other.post("/api/auth/signup", json={**user, "email": "other@example.com"})
+assert other.get("/api/entries").json["entries"] == [], "users cannot see each other"
+assert other.delete("/api/entries/" + entries[1]["id"]).status_code == 404
 print("All app checks passed")
