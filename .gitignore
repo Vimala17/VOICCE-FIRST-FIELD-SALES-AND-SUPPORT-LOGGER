@@ -1,0 +1,19 @@
+# Environment variables (API keys)
+.env
+.env.*
+!.env.example
+
+# Database
+visits.db
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Node.js
+node_modules/
+
+# IDE
+.vscode/
